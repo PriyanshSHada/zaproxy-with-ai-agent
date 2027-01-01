@@ -121,4 +121,21 @@ class AiAgentPanelUnitTest {
                 .doesNotContain("sensitive parameter")
                 .doesNotContain("sensitive attack");
     }
+
+    @Test
+    void shouldLimitRequestHistoryWithoutChangingTheSavedConversation() {
+        java.util.ArrayList<AiApiClient.ChatMessage> history = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            history.add(new AiApiClient.ChatMessage("user", "question " + i));
+            history.add(new AiApiClient.ChatMessage("assistant", "answer " + i));
+        }
+        history.add(new AiApiClient.ChatMessage("user", "latest question"));
+
+        List<AiApiClient.ChatMessage> request = AiAgentPanel.boundedHistory(history);
+
+        assertThat(history).hasSize(25);
+        assertThat(request).hasSize(19);
+        assertThat(request.get(0).role()).isEqualTo("user");
+        assertThat(request.get(request.size() - 1).content()).isEqualTo("latest question");
+    }
 }

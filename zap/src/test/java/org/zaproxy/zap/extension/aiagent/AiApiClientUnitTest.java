@@ -139,5 +139,16 @@ class AiApiClientUnitTest {
                         () ->
                                 AiApiClient.extractResponse(
                                         "{\"content\":[]}", AiApiClient.ApiType.ANTHROPIC));
+        for (String response :
+                List.of(
+                        "{\"choices\":[]}",
+                        "{\"choices\":[{\"message\":{\"content\":null}}]}",
+                        "{\"choices\":[{\"message\":{\"content\":\"  \"}}]}")) {
+            assertThatIOException()
+                    .isThrownBy(
+                            () ->
+                                    AiApiClient.extractResponse(
+                                            response, AiApiClient.ApiType.OPENAI));
+        }
     }
 }

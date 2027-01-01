@@ -261,10 +261,16 @@ final class AiApiClient {
         try {
             JSONObject response = JSONObject.fromObject(responseBody);
             if (apiType == ApiType.OPENAI) {
-                return response.getJSONArray("choices")
-                        .getJSONObject(0)
-                        .getJSONObject("message")
-                        .getString("content");
+                JSONArray choices = response.getJSONArray("choices");
+                if (choices.isEmpty()) {
+                    throw new IOException("The AI provider returned no choices.");
+                }
+                JSONObject message = choices.getJSONObject(0).getJSONObject("message");
+                Object content = message.opt("content");
+                if (!(content instanceof String text) || text.isBlank()) {
+                    throw new IOException("The AI provider returned no text content.");
+                }
+                return text;
             }
 
             StringBuilder text = new StringBuilder();
@@ -278,7 +284,7 @@ final class AiApiClient {
                     text.append(item.getString("text"));
                 }
             }
-            if (text.length() == 0) {
+            if (text.toString().isBlank()) {
                 throw new IOException("The AI provider returned no text content.");
             }
             return text.toString();

@@ -553,6 +553,8 @@ public class AiAgentPanel extends AbstractPanel {
     private void startBackgroundScan(String scanType, String target) {
         setRequestControls(false);
         statusLabel.setText(Constant.messages.getString("aiagent.startingScan"));
+        // Cancelling a launch cannot guarantee that the scan was not already started.
+        cancelButton.setEnabled(false);
         activeWorker =
                 new SwingWorker<ApiResponse, Void>() {
                     @Override
@@ -631,7 +633,7 @@ public class AiAgentPanel extends AbstractPanel {
                             for (String model : models) {
                                 modelSelector.addItem(model);
                             }
-                            if (currentModel != null && models.contains(currentModel)) {
+                            if (!currentModel.isBlank()) {
                                 modelSelector.setSelectedItem(currentModel);
                             } else {
                                 modelSelector.setSelectedItem(models.get(0));
@@ -693,16 +695,7 @@ public class AiAgentPanel extends AbstractPanel {
         }
         List<AiApiClient.ChatMessage> fullHistory = new ArrayList<>(history);
         fullHistory.add(new AiApiClient.ChatMessage("user", messageContent));
-        final List<AiApiClient.ChatMessage> requestHistory;
-        if (fullHistory.size() > MAX_HISTORY_MESSAGES) {
-            int start = fullHistory.size() - MAX_HISTORY_MESSAGES;
-            if ("assistant".equals(fullHistory.get(start).role())) {
-                start++;
-            }
-            requestHistory = List.copyOf(fullHistory.subList(start, fullHistory.size()));
-        } else {
-            requestHistory = List.copyOf(fullHistory);
-        }
+        List<AiApiClient.ChatMessage> requestHistory = boundedHistory(fullHistory);
         if (previewBeforeSend.isSelected()) {
             try {
                 if (!confirmRequestContents(requestHistory, profileName, apiUrl, apiType, model)) {
@@ -716,12 +709,6 @@ public class AiAgentPanel extends AbstractPanel {
 
         extension.setModel(model);
         lastUserPrompt = userPrompt;
-        conversation.append(Constant.messages.getString("aiagent.you") + userPrompt + "\n");
-        if (!selectedAlerts.isEmpty()) {
-            conversation.append(
-                    Constant.messages.getString("aiagent.alertsAttached", selectedAlerts.size()));
-        }
-        conversation.append("\n");
         appendStatus(Constant.messages.getString("aiagent.waiting"));
         prompt.setText("");
         setRequestControls(false);
@@ -741,10 +728,18 @@ public class AiAgentPanel extends AbstractPanel {
                         try {
                             String response = get();
                             history.clear();
-                            history.addAll(requestHistory);
+                            history.addAll(fullHistory);
                             history.add(new AiApiClient.ChatMessage("assistant", response));
                             lastAssistantResponse = response;
                             statusLabel.setText("");
+                            conversation.append(
+                                    Constant.messages.getString("aiagent.you") + userPrompt + "\n");
+                            if (!alertsSent.isEmpty()) {
+                                conversation.append(
+                                        Constant.messages.getString(
+                                                "aiagent.alertsAttached", alertsSent.size()));
+                            }
+                            conversation.append("\n");
                             conversation.append(Constant.messages.getString("aiagent.assistant"));
                             conversation.append(response);
                             conversation.append("\n\n");
@@ -774,6 +769,14 @@ public class AiAgentPanel extends AbstractPanel {
                     }
                 };
         activeWorker.execute();
+    }
+
+    static List<AiApiClient.ChatMessage> boundedHistory(List<AiApiClient.ChatMessage> history) {
+        int start = Math.max(0, history.size() - MAX_HISTORY_MESSAGES);
+        if (start > 0 && "assistant".equals(history.get(start).role())) {
+            start++;
+        }
+        return List.copyOf(history.subList(start, history.size()));
     }
 
     private boolean confirmRequestContents(
