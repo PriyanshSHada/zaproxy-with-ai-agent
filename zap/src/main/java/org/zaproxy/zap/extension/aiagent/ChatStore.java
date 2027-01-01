@@ -65,7 +65,11 @@ final class ChatStore {
     }
 
     ChatSession save(
-            String id, String name, List<AiApiClient.ChatMessage> messages, String transcript)
+            String id,
+            String name,
+            List<AiApiClient.ChatMessage> messages,
+            String transcript,
+            String lastUserPrompt)
             throws IOException {
         if (name == null || name.isBlank()) {
             throw new IOException("A saved chat needs a name.");
@@ -83,6 +87,9 @@ final class ChatStore {
         json.put("name", name.trim());
         json.put("messages", serializedMessages);
         json.put("transcript", transcript);
+        if (lastUserPrompt != null) {
+            json.put("lastUserPrompt", lastUserPrompt);
+        }
         Files.createDirectories(directory);
         Path temporaryFile = Files.createTempFile(directory, ".chat-", ".tmp");
         try {
@@ -99,7 +106,8 @@ final class ChatStore {
         } finally {
             Files.deleteIfExists(temporaryFile);
         }
-        return new ChatSession(sessionId, name.trim(), List.copyOf(messages), transcript);
+        return new ChatSession(
+                sessionId, name.trim(), List.copyOf(messages), transcript, lastUserPrompt);
     }
 
     ChatSession load(String id) throws IOException {
@@ -142,7 +150,8 @@ final class ChatStore {
                 id,
                 json.getString("name"),
                 List.copyOf(messages),
-                json.optString("transcript", ""));
+                json.optString("transcript", ""),
+                json.has("lastUserPrompt") ? json.getString("lastUserPrompt") : null);
     }
 
     private Path pathFor(String id) {
@@ -161,5 +170,9 @@ final class ChatStore {
     }
 
     record ChatSession(
-            String id, String name, List<AiApiClient.ChatMessage> messages, String transcript) {}
+            String id,
+            String name,
+            List<AiApiClient.ChatMessage> messages,
+            String transcript,
+            String lastUserPrompt) {}
 }

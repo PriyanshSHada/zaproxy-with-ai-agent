@@ -225,6 +225,10 @@ public class AiAgentPanel extends AbstractPanel {
         JPanel scanPanel = new JPanel(new FlowLayout(FlowLayout.LEADING));
         scanPanel.add(new JLabel(Constant.messages.getString("aiagent.scanTarget")));
         scanPanel.add(scanTarget);
+        JButton reviewButton = new JButton(Constant.messages.getString("aiagent.passiveReview"));
+        reviewButton.addActionListener(e -> startPassiveReview());
+        scanButtons.add(reviewButton);
+        scanPanel.add(reviewButton);
         addScanButton(scanPanel, "spider", "aiagent.startSpider");
         addScanButton(scanPanel, "active", "aiagent.startActiveScan");
         addScanButton(scanPanel, "ajax", "aiagent.startAjaxSpider");
@@ -396,7 +400,8 @@ public class AiAgentPanel extends AbstractPanel {
         }
         try {
             ChatStore.ChatSession saved =
-                    chatStore.save(currentChatId, name, history, conversation.getText());
+                    chatStore.save(
+                            currentChatId, name, history, conversation.getText(), lastUserPrompt);
             currentChatId = saved.id();
             refreshSavedChats();
             selectChat(saved.id());
@@ -437,12 +442,7 @@ public class AiAgentPanel extends AbstractPanel {
             conversation.setText(loaded.transcript());
             currentChatId = loaded.id();
             updateSelectedAlerts(List.of());
-            lastUserPrompt =
-                    loaded.messages().stream()
-                            .filter(message -> "user".equals(message.role()))
-                            .reduce((first, second) -> second)
-                            .map(AiApiClient.ChatMessage::content)
-                            .orElse(null);
+            lastUserPrompt = loaded.lastUserPrompt();
             lastAssistantResponse =
                     loaded.messages().stream()
                             .filter(message -> "assistant".equals(message.role()))
@@ -518,6 +518,80 @@ public class AiAgentPanel extends AbstractPanel {
         button.addActionListener(e -> confirmAndStartScan(scanType));
         scanButtons.add(button);
         panel.add(button);
+    }
+
+    private void startPassiveReview() {
+        String target = scanTarget.getText().trim();
+        try {
+            java.net.URI uri = java.net.URI.create(target);
+            if (uri.getHost() == null
+                    || uri.getUserInfo() != null
+                    || (!"http".equalsIgnoreCase(uri.getScheme())
+                            && !"https".equalsIgnoreCase(uri.getScheme()))) {
+                throw new IllegalArgumentException();
+            }
+        } catch (IllegalArgumentException e) {
+            showError(Constant.messages.getString("aiagent.invalidScanTarget"));
+            return;
+        }
+        if (JOptionPane.showConfirmDialog(
+                        this,
+                        Constant.messages.getString("aiagent.confirmPassiveReview", target),
+                        Constant.messages.getString("aiagent.confirmScanTitle"),
+                        JOptionPane.YES_NO_OPTION,
+                        JOptionPane.WARNING_MESSAGE)
+                != JOptionPane.YES_OPTION) {
+            return;
+        }
+        setRequestControls(false);
+        // A cancelled launch may still have started a spider.
+        cancelButton.setEnabled(false);
+        statusLabel.setText(Constant.messages.getString("aiagent.reviewRunning"));
+        activeWorker =
+                new SwingWorker<List<Alert>, Void>() {
+                    @Override
+                    protected List<Alert> doInBackground() throws Exception {
+                        return PassiveReview.run(target);
+                    }
+
+                    @Override
+                    protected void done() {
+                        try {
+                            List<Alert> alerts = get();
+                            int[] counts = new int[Alert.NUMBER_RISKS];
+                            for (Alert alert : alerts) {
+                                counts[alert.getRisk()]++;
+                            }
+                            conversation.append(
+                                    Constant.messages.getString(
+                                            "aiagent.reviewResult",
+                                            alerts.size(),
+                                            counts[Alert.RISK_HIGH],
+                                            counts[Alert.RISK_MEDIUM],
+                                            counts[Alert.RISK_LOW],
+                                            counts[Alert.RISK_INFO]));
+                            updateSelectedAlerts(alerts);
+                            if (!alerts.isEmpty()) {
+                                prompt.setText(Constant.messages.getString("aiagent.reviewPrompt"));
+                            }
+                            statusLabel.setText(
+                                    Constant.messages.getString("aiagent.reviewFinished"));
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            showError(Constant.messages.getString("aiagent.requestInterrupted"));
+                        } catch (ExecutionException e) {
+                            Throwable cause = e.getCause();
+                            showError(
+                                    cause.getMessage() == null
+                                            ? cause.toString()
+                                            : cause.getMessage());
+                        } finally {
+                            activeWorker = null;
+                            setRequestControls(true);
+                        }
+                    }
+                };
+        activeWorker.execute();
     }
 
     private void confirmAndStartScan(String scanType) {
@@ -731,7 +805,6 @@ public class AiAgentPanel extends AbstractPanel {
         }
 
         extension.setModel(model);
-        lastUserPrompt = userPrompt;
         appendStatus(Constant.messages.getString("aiagent.waiting"));
         prompt.setText("");
         setRequestControls(false);
@@ -753,6 +826,7 @@ public class AiAgentPanel extends AbstractPanel {
                             history.clear();
                             history.addAll(fullHistory);
                             history.add(new AiApiClient.ChatMessage("assistant", response));
+                            lastUserPrompt = userPrompt;
                             lastAssistantResponse = response;
                             statusLabel.setText("");
                             conversation.append(
@@ -1092,7 +1166,7 @@ public class AiAgentPanel extends AbstractPanel {
         boolean truncated = false;
         for (HttpHeaderField field : header.getHeaders()) {
             String name = field.getName();
-            if (name == null || isSensitiveHeader(name)) {
+            if (name == null || !isAllowedHeader(name)) {
                 continue;
             }
             truncated |= append(builder, label + " " + name, field.getValue(), maxLength);
@@ -1103,18 +1177,9 @@ public class AiAgentPanel extends AbstractPanel {
         return truncated;
     }
 
-    private static boolean isSensitiveHeader(String name) {
+    private static boolean isAllowedHeader(String name) {
         String normalized = name.toLowerCase(java.util.Locale.ROOT);
-        return normalized.contains("auth")
-                || normalized.contains("cookie")
-                || normalized.contains("token")
-                || normalized.contains("secret")
-                || normalized.contains("password")
-                || normalized.contains("credential")
-                || normalized.contains("api-key")
-                || normalized.contains("apikey")
-                || normalized.equals("referer")
-                || normalized.equals("location");
+        return normalized.equals("accept") || normalized.equals("content-type");
     }
 
     private static boolean append(StringBuilder builder, String label, String value) {

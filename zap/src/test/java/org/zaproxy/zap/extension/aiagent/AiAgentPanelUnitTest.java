@@ -58,6 +58,8 @@ class AiAgentPanelUnitTest {
                                 + "Host: example.test\r\n"
                                 + "Authorization: Bearer header-secret\r\n"
                                 + "Cookie: session=cookie-secret\r\n"
+                                + "X-Session: custom-session-secret\r\n"
+                                + "X-Internal-User: private-user\r\n"
                                 + "Accept: application/json\r\n\r\n",
                         "password=body-secret".getBytes(java.nio.charset.StandardCharsets.UTF_8),
                         "HTTP/1.1 200 OK\r\n"
@@ -77,6 +79,8 @@ class AiAgentPanelUnitTest {
                 .doesNotContain("query-secret")
                 .doesNotContain("header-secret")
                 .doesNotContain("cookie-secret")
+                .doesNotContain("custom-session-secret")
+                .doesNotContain("private-user")
                 .doesNotContain("body-secret")
                 .doesNotContain("response-secret");
     }

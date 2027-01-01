@@ -37,14 +37,17 @@ class ChatStoreUnitTest {
         ChatStore store = new ChatStore(tempDir.resolve("chats"));
         List<AiApiClient.ChatMessage> messages =
                 List.of(
-                        new AiApiClient.ChatMessage("user", "Explain the finding."),
+                        new AiApiClient.ChatMessage(
+                                "user", "Explain the finding.\n\nSelected alert details"),
                         new AiApiClient.ChatMessage("assistant", "This is the explanation."));
 
-        ChatStore.ChatSession saved = store.save(null, "  Review  ", messages, "transcript");
+        ChatStore.ChatSession saved =
+                store.save(null, "  Review  ", messages, "transcript", "Explain the finding.");
 
         assertThat(saved.name()).isEqualTo("Review");
         assertThat(store.list()).containsExactly(saved);
         assertThat(store.load(saved.id())).isEqualTo(saved);
+        assertThat(store.load(saved.id()).lastUserPrompt()).isEqualTo("Explain the finding.");
         assertThat(Files.readString(tempDir.resolve("chats").resolve(saved.id() + ".json")))
                 .doesNotContain("apiKey")
                 .doesNotContain("secret");
@@ -66,9 +69,9 @@ class ChatStoreUnitTest {
     void shouldReplaceSavedChatsWithoutLeavingTemporaryFiles() throws Exception {
         Path directory = tempDir.resolve("chats");
         ChatStore store = new ChatStore(directory);
-        ChatStore.ChatSession first = store.save(null, "Original", List.of(), "old");
+        ChatStore.ChatSession first = store.save(null, "Original", List.of(), "old", null);
 
-        ChatStore.ChatSession updated = store.save(first.id(), "Updated", List.of(), "new");
+        ChatStore.ChatSession updated = store.save(first.id(), "Updated", List.of(), "new", null);
 
         assertThat(store.load(first.id())).isEqualTo(updated);
         try (var files = Files.list(directory)) {
@@ -81,11 +84,26 @@ class ChatStoreUnitTest {
     void shouldKeepValidChatsAccessibleWhenAnotherFileIsDamaged() throws Exception {
         Path directory = tempDir.resolve("chats");
         ChatStore store = new ChatStore(directory);
-        ChatStore.ChatSession saved = store.save(null, "Valid", List.of(), "transcript");
+        ChatStore.ChatSession saved = store.save(null, "Valid", List.of(), "transcript", null);
         Files.writeString(directory.resolve("broken.json"), "not json");
         Files.copy(directory.resolve(saved.id() + ".json"), directory.resolve("different.json"));
 
         assertThat(store.list()).containsExactly(saved);
         assertThat(store.load(saved.id())).isEqualTo(saved);
+    }
+
+    @Test
+    void shouldLoadOlderChatsWithoutReusingEmbeddedAlertContext() throws Exception {
+        ChatStore store = new ChatStore(tempDir);
+        ChatStore.ChatSession saved =
+                store.save(
+                        null,
+                        "Older chat",
+                        List.of(new AiApiClient.ChatMessage("user", "Question and alert data")),
+                        "transcript",
+                        null);
+
+        assertThat(store.load(saved.id()).messages()).containsExactlyElementsOf(saved.messages());
+        assertThat(store.load(saved.id()).lastUserPrompt()).isNull();
     }
 }
