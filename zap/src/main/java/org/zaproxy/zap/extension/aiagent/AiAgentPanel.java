@@ -101,6 +101,9 @@ public class AiAgentPanel extends AbstractPanel {
             new JButton(Constant.messages.getString("aiagent.copyAnswer"));
     private final JButton reusePromptButton =
             new JButton(Constant.messages.getString("aiagent.reusePrompt"));
+    private final JButton removeAlertsButton =
+            new JButton(Constant.messages.getString("aiagent.removeAlerts"));
+    private final JLabel selectedAlertsLabel = new JLabel();
     private final JCheckBox includeContext =
             new JCheckBox(Constant.messages.getString("aiagent.includeHttpContext"));
     private final JCheckBox minimizeAlertData =
@@ -194,6 +197,12 @@ public class AiAgentPanel extends AbstractPanel {
                 Constant.messages.getString("aiagent.minimizeAlertData.tooltip"));
         actionPanel.add(minimizeAlertData);
         actionPanel.add(previewBeforeSend);
+        selectedAlertsLabel.setToolTipText(
+                Constant.messages.getString("aiagent.pendingAlerts.tooltip"));
+        actionPanel.add(selectedAlertsLabel);
+        removeAlertsButton.addActionListener(e -> updateSelectedAlerts(List.of()));
+        actionPanel.add(removeAlertsButton);
+        updateSelectedAlerts(List.of());
 
         clearButton.addActionListener(e -> clearConversation());
         actionPanel.add(clearButton);
@@ -427,7 +436,7 @@ public class AiAgentPanel extends AbstractPanel {
             history.addAll(loaded.messages());
             conversation.setText(loaded.transcript());
             currentChatId = loaded.id();
-            selectedAlerts = List.of();
+            updateSelectedAlerts(List.of());
             lastUserPrompt =
                     loaded.messages().stream()
                             .filter(message -> "user".equals(message.role()))
@@ -590,9 +599,23 @@ public class AiAgentPanel extends AbstractPanel {
     }
 
     void setSelectedAlerts(List<Alert> alerts) {
-        selectedAlerts = List.copyOf(alerts);
+        if (activeWorker != null) {
+            statusLabel.setText(Constant.messages.getString("aiagent.busySelectingAlerts"));
+            return;
+        }
+        updateSelectedAlerts(alerts);
         prompt.setText(Constant.messages.getString("aiagent.defaultPrompt"));
         prompt.requestFocusInWindow();
+    }
+
+    private void updateSelectedAlerts(List<Alert> alerts) {
+        selectedAlerts = List.copyOf(alerts);
+        selectedAlertsLabel.setText(
+                selectedAlerts.isEmpty()
+                        ? Constant.messages.getString("aiagent.noPendingAlerts")
+                        : Constant.messages.getString(
+                                "aiagent.pendingAlerts", selectedAlerts.size()));
+        removeAlertsButton.setEnabled(activeWorker == null && !selectedAlerts.isEmpty());
     }
 
     private void setModel(String model) {
@@ -714,7 +737,7 @@ public class AiAgentPanel extends AbstractPanel {
         setRequestControls(false);
 
         List<Alert> alertsSent = selectedAlerts;
-        selectedAlerts = List.of();
+        updateSelectedAlerts(List.of());
 
         activeWorker =
                 new SwingWorker<String, Void>() {
@@ -746,11 +769,11 @@ public class AiAgentPanel extends AbstractPanel {
                         } catch (InterruptedException e) {
                             Thread.currentThread().interrupt();
                             showError(Constant.messages.getString("aiagent.requestInterrupted"));
-                            selectedAlerts = alertsSent;
+                            updateSelectedAlerts(alertsSent);
                             prompt.setText(userPrompt);
                         } catch (CancellationException e) {
                             statusLabel.setText(Constant.messages.getString("aiagent.cancelled"));
-                            selectedAlerts = alertsSent;
+                            updateSelectedAlerts(alertsSent);
                             prompt.setText(userPrompt);
                         } catch (ExecutionException e) {
                             Throwable cause = e.getCause();
@@ -758,7 +781,7 @@ public class AiAgentPanel extends AbstractPanel {
                                     cause.getMessage() == null
                                             ? cause.toString()
                                             : cause.getMessage());
-                            selectedAlerts = alertsSent;
+                            updateSelectedAlerts(alertsSent);
                             prompt.setText(userPrompt);
                         } finally {
                             activeWorker = null;
@@ -849,12 +872,22 @@ public class AiAgentPanel extends AbstractPanel {
         reusePromptButton.setEnabled(enabled);
         saveProfileButton.setEnabled(enabled);
         deleteProfileButton.setEnabled(enabled);
+        removeAlertsButton.setEnabled(enabled && !selectedAlerts.isEmpty());
         cancelButton.setEnabled(!enabled);
     }
 
     private void clearConversation() {
+        if (!history.isEmpty()
+                && JOptionPane.showConfirmDialog(
+                                this,
+                                Constant.messages.getString("aiagent.confirmClearChat"),
+                                Constant.messages.getString("aiagent.clear"),
+                                JOptionPane.YES_NO_OPTION)
+                        != JOptionPane.YES_OPTION) {
+            return;
+        }
         history.clear();
-        selectedAlerts = List.of();
+        updateSelectedAlerts(List.of());
         currentChatId = null;
         lastAssistantResponse = null;
         lastUserPrompt = null;

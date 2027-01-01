@@ -61,4 +61,31 @@ class ChatStoreUnitTest {
         assertThatIOException().isThrownBy(() -> store.load("../outside"));
         assertThatIOException().isThrownBy(() -> store.delete("../outside"));
     }
+
+    @Test
+    void shouldReplaceSavedChatsWithoutLeavingTemporaryFiles() throws Exception {
+        Path directory = tempDir.resolve("chats");
+        ChatStore store = new ChatStore(directory);
+        ChatStore.ChatSession first = store.save(null, "Original", List.of(), "old");
+
+        ChatStore.ChatSession updated = store.save(first.id(), "Updated", List.of(), "new");
+
+        assertThat(store.load(first.id())).isEqualTo(updated);
+        try (var files = Files.list(directory)) {
+            assertThat(files.map(path -> path.getFileName().toString()).toList())
+                    .containsExactly(first.id() + ".json");
+        }
+    }
+
+    @Test
+    void shouldKeepValidChatsAccessibleWhenAnotherFileIsDamaged() throws Exception {
+        Path directory = tempDir.resolve("chats");
+        ChatStore store = new ChatStore(directory);
+        ChatStore.ChatSession saved = store.save(null, "Valid", List.of(), "transcript");
+        Files.writeString(directory.resolve("broken.json"), "not json");
+        Files.copy(directory.resolve(saved.id() + ".json"), directory.resolve("different.json"));
+
+        assertThat(store.list()).containsExactly(saved);
+        assertThat(store.load(saved.id())).isEqualTo(saved);
+    }
 }

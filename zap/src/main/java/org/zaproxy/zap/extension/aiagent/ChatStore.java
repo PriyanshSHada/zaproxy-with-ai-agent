@@ -21,17 +21,22 @@ package org.zaproxy.zap.extension.aiagent;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.sf.json.JSONArray;
 import net.sf.json.JSONException;
 import net.sf.json.JSONObject;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 final class ChatStore {
 
+    private static final Logger LOGGER = LogManager.getLogger(ChatStore.class);
     private final Path directory;
 
     ChatStore(Path directory) {
@@ -49,8 +54,8 @@ final class ChatStore {
                             .toList()) {
                 try {
                     sessions.add(read(file));
-                } catch (JSONException | IllegalArgumentException e) {
-                    throw new IOException("Could not read saved AI chat " + file.getFileName(), e);
+                } catch (IOException | JSONException | IllegalArgumentException e) {
+                    LOGGER.warn("Could not read saved AI chat {}", file.getFileName(), e);
                 }
             }
         }
@@ -79,7 +84,21 @@ final class ChatStore {
         json.put("messages", serializedMessages);
         json.put("transcript", transcript);
         Files.createDirectories(directory);
-        Files.writeString(pathFor(sessionId), json.toString(), StandardCharsets.UTF_8);
+        Path temporaryFile = Files.createTempFile(directory, ".chat-", ".tmp");
+        try {
+            Files.writeString(temporaryFile, json.toString(), StandardCharsets.UTF_8);
+            try {
+                Files.move(
+                        temporaryFile,
+                        pathFor(sessionId),
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temporaryFile, pathFor(sessionId), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporaryFile);
+        }
         return new ChatSession(sessionId, name.trim(), List.copyOf(messages), transcript);
     }
 
@@ -108,7 +127,7 @@ final class ChatStore {
     private ChatSession read(Path file) throws IOException {
         JSONObject json = JSONObject.fromObject(Files.readString(file, StandardCharsets.UTF_8));
         String id = json.getString("id");
-        if (!isValidId(id)) {
+        if (!isValidId(id) || !file.getFileName().toString().equals(id + ".json")) {
             throw new IOException("Invalid saved chat ID.");
         }
         JSONArray serializedMessages = json.getJSONArray("messages");
