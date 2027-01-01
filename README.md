@@ -1,26 +1,26 @@
-# [![](https://raw.githubusercontent.com/wiki/zaproxy/zaproxy/images/zap-by-checkmarx.png)](https://www.zaproxy.org)
-[![License](https://img.shields.io/badge/license-Apache%202-4EB1BA.svg)](https://www.apache.org/licenses/LICENSE-2.0.html)
-[![GitHub release](https://img.shields.io/github/release/zaproxy/zaproxy.svg)](https://www.zaproxy.org/download/)
-[![Java CI](https://github.com/zaproxy/zaproxy/actions/workflows/ci.yml/badge.svg)](https://github.com/zaproxy/zaproxy/actions/workflows/ci.yml)
-[![CII Best Practices](https://bestpractices.coreinfrastructure.org/projects/24/badge)](https://bestpractices.coreinfrastructure.org/projects/24)
-[![Github Releases](https://img.shields.io/github/downloads/zaproxy/zaproxy/latest/total.svg?maxAge=2592000)](https://zapbot.github.io/zap-mgmt-scripts/downloads.html)
-[![javadoc](https://javadoc.io/badge2/org.zaproxy/zap/javadoc.svg)](https://javadoc.io/doc/org.zaproxy/zap)
-[![CodeQL](https://github.com/zaproxy/zaproxy/actions/workflows/codeql.yml/badge.svg)](https://github.com/zaproxy/zaproxy/actions/workflows/codeql.yml)
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=zaproxy_zaproxy&metric=alert_status)](https://sonarcloud.io/dashboard?id=zaproxy_zaproxy)
-[![Open Source Helpers](https://www.codetriage.com/zaproxy/zaproxy/badges/users.svg)](https://www.codetriage.com/zaproxy/zaproxy)
-[![Twitter Follow](https://img.shields.io/twitter/follow/zaproxy.svg?style=social&label=Follow&maxAge=2592000)](https://twitter.com/zaproxy)
+# ZAP with AI Assistant
 
-![Integration Tests](https://github.com/zaproxy/zaproxy/actions/workflows/run-integration-tests.yml/badge.svg)
-![Docker Live Release](https://github.com/zaproxy/zaproxy/actions/workflows/release-live-docker.yml/badge.svg)
+This experimental, independent ZAP-based project adds an AI Assistant to the Zed Attack Proxy (ZAP). It is not an official ZAP release.
 
-The Zed Attack Proxy (ZAP) by Checkmarx is the world’s most widely used web app scanner. 
-Free and open source. A community based GitHub Top 1000 project that anyone can contribute to.
+## AI Assistant
 
-It can help you automatically find security vulnerabilities in your web applications while you are developing and testing your applications. 
-It's also a great tool for experienced pentesters to use for manual security testing.
+- Connect to an OpenAI-compatible or Anthropic API. Configure the API format, base URL, and model in **Tools > Options > AI Assistant**, and use provider profiles to save and switch between settings. Enter the API key in the assistant panel; it stays in memory and is not saved. Use HTTPS for remote providers.
+- Ask the assistant to explain selected alerts, assess their impact and priority, or suggest validation and remediation steps. Its responses are advisory and should be reviewed.
+- Review the prompt and chat context before sending. You can minimize alert data and optionally include HTTP metadata. Request and response bodies, query strings, cookies, authorization, and credential-like headers are excluded from that HTTP context. Information you send is shared with the configured provider.
+- Saved chats are stored locally in plaintext and can contain prompts, alert data, and AI responses. API keys are not included.
+- The AI cannot start scans. Separate controls let you manually enter a target URL and launch a spider, active scan, or AJAX spider; each launch requires explicit confirmation. Scan only systems you are authorized to test.
 
-[![](https://raw.githubusercontent.com/wiki/zaproxy/zaproxy/images/ZAP-Download.png)](https://www.zaproxy.org/download/)
+## Build and run
 
-For more details about ZAP see the website: [zaproxy.org](https://www.zaproxy.org/)
+Install a Java 17 or newer JDK, then use the Gradle wrapper:
 
-[![](https://raw.githubusercontent.com/wiki/zaproxy/zaproxy/images/zap-website.png)](https://www.zaproxy.org/)
+```sh
+./gradlew :zap:run                 # Run from source
+./gradlew :zap:distCrossplatform   # Build a cross-platform ZIP
+```
+
+On Windows, use `gradlew.bat`. The distribution is written to `zap/build/distributions/`. SNAPSHOT distributions may need compatible ZAP add-ons, including `callhome` and `network`, in their `plugin/` directory. To bundle add-ons when building a SNAPSHOT, place them in `zap/src/main/dist/plugin/` first. See [BUILDING.md](BUILDING.md) for more build options.
+
+## License
+
+ZAP is licensed under the [Apache License, Version 2.0](LICENSE). See [LEGALNOTICE.md](LEGALNOTICE.md) for additional attribution and notices.
