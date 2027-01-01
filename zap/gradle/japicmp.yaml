@@ -1,0 +1,42 @@
+# Exclusions for japicmp.
+#
+# Any binary incompatible changes deemed acceptable should be added to this file.
+---
+packageExcludes:
+ - "ch.csnc.extension.httpclient"
+ - "ch.csnc.extension.ui"
+ - "ch.csnc.extension.util"
+ - "org.zaproxy.zap.extension.spider"
+ - "org.zaproxy.zap.spider"
+ - "org.zaproxy.zap.spider.filters"
+ - "org.zaproxy.zap.spider.parser"
+fieldExcludes: []
+classExcludes:
+ - "org.parosproxy.paros.extension.manualrequest.ExtensionManualRequestEditor"
+ - "org.parosproxy.paros.extension.manualrequest.ManualRequestEditorDialog"
+ - "org.parosproxy.paros.extension.manualrequest.MessageSender"
+ - "org.parosproxy.paros.extension.manualrequest.http.impl.HttpPanelSender"
+ - "org.parosproxy.paros.extension.manualrequest.http.impl.ManualHttpRequestEditorDialog"
+ - "org.parosproxy.paros.extension.option.OptionsConnectionPanel"
+ - "org.parosproxy.paros.extension.option.ProxyExcludedDomainsTableModel"
+ - "org.parosproxy.paros.extension.option.SecurityProtocolsPanel"
+ - "org.zaproxy.zap.extension.option.SocksProxyPanel"
+ - "org.zaproxy.zap.extension.proxies.OptionsLocalProxyPanel"
+ - "org.zaproxy.zap.extension.proxies.OptionsProxiesPanel"
+ - "org.zaproxy.zap.extension.proxies.OptionsProxiesTableModel"
+ - "org.zaproxy.zap.httputils.HtmlContext"
+ - "org.zaproxy.zap.httputils.HtmlContextAnalyser"
+ - "org.zaproxy.zap.extension.history.PopupMenuResendMessage"
+ - "org.zaproxy.zap.extension.stdmenus.PopupMenuResendMessage"
+ - "org.zaproxy.zap.view.OptionsConnectionPanel"
+ - "org.zaproxy.zap.view.ProxyDialog"
+ - "org.parosproxy.paros.extension.option.OptionsCertificatePanel"
+ - "org.parosproxy.paros.extension.option.OptionsParamCertificate"
+ - "org.parosproxy.paros.network.SSLConnector"
+methodExcludes:
+ - "org.parosproxy.paros.extension.history.ExtensionHistory#getResendDialog()"
+ - "org.parosproxy.paros.model.OptionsParam#getCertificateParam()"
+ - "org.parosproxy.paros.model.OptionsParam#getExperimentalFeaturesParam()"
+ - "org.parosproxy.paros.model.OptionsParam#setCertificateParam(org.parosproxy.paros.extension.option.OptionsParamCertificate)"
+ - "org.parosproxy.paros.control.Control#exit(boolean,java.io.File)"
+ - "org.parosproxy.paros.control.MenuFileControl#exit()"
